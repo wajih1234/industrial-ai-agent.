@@ -6,10 +6,10 @@ from langchain_groq import ChatGroq
 
 from agents.state import AgentState
 from tools.quality_metrics import calculate_quality_metrics
-
+from tools.data_profiler import profile_dataset
 load_dotenv()
 
-tools = [calculate_quality_metrics]
+tools = [calculate_quality_metrics, profile_dataset]
 llm = ChatGroq(model=os.getenv("GROQ_MODEL")).bind_tools(tools)
 
 SYSTEM_PROMPT = """You are IndustrialAI, an assistant for production managers.
