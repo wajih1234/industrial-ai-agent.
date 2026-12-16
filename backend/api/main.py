@@ -1,15 +1,20 @@
 import uuid
 from pathlib import Path
 import io
-
+import json
 import pandas as pd
 from pydantic import BaseModel
 
 from agents.graph import graph
 from fastapi import FastAPI, File, HTTPException, UploadFile
-
+from fastapi.middleware.cors import CORSMiddleware
 app = FastAPI()
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 from tools.data_loader import DATA_DIR
 
 @app.get("/")
@@ -60,4 +65,16 @@ def chat(request: ChatRequest):
         {"messages": [("user", request.message)], "dataset_id": request.dataset_id},
         {"recursion_limit": 10},
     )
-    return {"answer": result["messages"][-1].content}
+
+    tool_results = {}
+    for message in result["messages"]:
+        if message.type == "tool":
+            try:
+                tool_results[message.name] = json.loads(message.content)
+            except (TypeError, ValueError):
+                pass
+
+    return {
+        "answer": result["messages"][-1].content,
+        "tool_results": tool_results,
+    }
