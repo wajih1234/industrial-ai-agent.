@@ -31,6 +31,7 @@ Rules:
 - Only report what a tool actually returned. Show exactly the items in the
   result, even if fewer than requested. Never add placeholder or empty rows,
   and never say a number of items that differs from the result.
+     
 """
 
 

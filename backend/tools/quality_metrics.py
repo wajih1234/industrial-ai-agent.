@@ -3,9 +3,7 @@ from typing import Annotated
 from langchain_core.tools import tool
 from langgraph.prebuilt import InjectedState
 
-from tools.data_loader import load_dataset
-
-LABEL_COLUMN = "label"
+from tools.data_loader import load_dataset, split_labels
 
 
 @tool
@@ -25,19 +23,26 @@ def calculate_quality_metrics(
     except FileNotFoundError:
         return {"error": "Dataset not found"}
 
-    if LABEL_COLUMN not in df.columns:
-        return {"error": f"Label column '{LABEL_COLUMN}' not found in the dataset"}
-
     total = len(df)
     if total == 0:
         return {"error": "The dataset is empty"}
 
-    defective = int((df[LABEL_COLUMN] == 1).sum())
-    conforming = int((df[LABEL_COLUMN] == -1).sum())
+    column, defective_mask, conforming_mask = split_labels(df)
+    if column is None:
+        return {"error": "No label column found (expected 'label' or 'Response')"}
 
-    return {
+    defective = int(defective_mask.sum())
+    conforming = int(conforming_mask.sum())
+    labeled = defective + conforming
+    if labeled == 0:
+        return {"error": f"Column '{column}' found, but its values are not recognized"}
+
+    result = {
         "total": total,
         "conforming": conforming,
         "defective": defective,
-        "defect_rate_pct": round(defective / total * 100, 2),
+        "defect_rate_pct": round(defective / labeled * 100, 2),
     }
+    if labeled < total:
+        result["unlabeled"] = total - labeled
+    return result

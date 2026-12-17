@@ -3,10 +3,10 @@ from typing import Annotated
 from langchain_core.tools import tool
 from langgraph.prebuilt import InjectedState
 
-from tools.data_loader import load_dataset
+from tools.data_loader import load_dataset, split_labels
 
-LABEL_COLUMN = "label"
 MAX_FACTORS = 20
+ID_COLUMNS = {"id", "product_id", "identifiant"}
 
 
 @tool
@@ -26,17 +26,24 @@ def find_defect_factors(
     except FileNotFoundError:
         return {"error": "Dataset not found"}
 
-    if LABEL_COLUMN not in df.columns:
-        return {"error": f"Label column '{LABEL_COLUMN}' not found in the dataset"}
+    column, defective_mask, conforming_mask = split_labels(df)
+    if column is None:
+        return {"error": "No label column found (expected 'label' or 'Response')"}
 
-    defective = df[df[LABEL_COLUMN] == 1]
-    conforming = df[df[LABEL_COLUMN] == -1]
+    defective = df[defective_mask]
+    conforming = df[conforming_mask]
     if defective.empty:
         return {"error": "No defective products in the dataset"}
     if conforming.empty:
         return {"error": "No conforming products in the dataset"}
 
-    features = df.select_dtypes(include="number").drop(columns=[LABEL_COLUMN])
+    features = df.drop(columns=[column]).select_dtypes(include="number")
+    features = features.drop(
+        columns=[c for c in features.columns if str(c).strip().lower() in ID_COLUMNS]
+    )
+    if features.empty:
+        return {"error": "No numeric variables to analyze"}
+
     spread = features.std()
     spread = spread.where(spread > 0)  # constant columns become NaN and are ignored
 

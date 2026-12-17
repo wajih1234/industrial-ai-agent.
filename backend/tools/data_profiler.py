@@ -36,6 +36,7 @@ def profile_dataset(
     return {
         "rows": len(df),
         "columns": df.shape[1],
+        "column_names": [str(c) for c in df.columns[:100]],
         "duplicate_rows": int(df.duplicated().sum()),
         "missing_cells_pct": round(float(df.isna().sum().sum() / df.size * 100), 2),
         "top_missing_columns": [
